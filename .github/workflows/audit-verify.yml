@@ -76,7 +76,10 @@ jobs:
                   else:
                       tags = None
                   print('::notice::VERIFY ' + jar.name + ' mcmod.info=' + repr(versions) + ' Tags.VERSION present=' + str(tags is not None and '2.0.1' in tags))
-                  if '2.0.1' not in versions or (tags is not None and '2.0.1' not in tags):
+                  if jar.name.endswith('-sources.jar'):
+                      if '${modVersion}' not in versions:
+                          raise AssertionError('sources jar does not contain the expected version template')
+                  elif '2.0.1' not in versions or tags is None or '2.0.1' not in tags:
                       raise AssertionError('wrong generated version in ' + jar.name)
           print('::notice::VERIFY all tagged jars contain generated version 2.0.1')
           PY
