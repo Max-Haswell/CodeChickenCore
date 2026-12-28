@@ -1,5 +1,6 @@
 package codechicken.core.asm;
 
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -33,6 +34,10 @@ public class CodeChickenCoreModContainer extends DummyModContainer {
         modMetadata.name = "CodeChicken Core";
         modMetadata.modId = "CodeChickenCore";
         modMetadata.version = Tags.VERSION;
+        modMetadata.authorList = Arrays.asList("Max_Haswell");
+        modMetadata.credits = "Original authors: ChickenBones, GTNH Team";
+        modMetadata.url = "https://github.com/Max-Haswell/CodeChickenCore";
+        modMetadata.logoFile = "/logo.png";
         return modMetadata;
     }
 

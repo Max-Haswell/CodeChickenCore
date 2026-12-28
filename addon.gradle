@@ -51,6 +51,10 @@ def expectedJarNames = [
 ].toList()
 def expectedMcmodVersion = "\"version\": \"${numericModVersion}\""
 def expectedTagsVersion = "public static final String VERSION = \"${numericModVersion}\";"
+def expectedRepositoryUrl = 'https://github.com/Max-Haswell/CodeChickenCore'
+def expectedAuthors = ['Max_Haswell']
+def expectedCredits = 'Original authors: ChickenBones, GTNH Team'
+def expectedLogoFile = '/logo.png'
 
 tasks.register('verifyModVersionArtifact') {
     group = 'verification'
@@ -64,6 +68,16 @@ tasks.register('verifyModVersionArtifact') {
         assert processedMcmodInfoFile.getText('UTF-8').contains(expectedMcmodVersion) :
             "Processed mcmod.info.version does not match ${numericModVersion}"
 
+        def checkMetadata = { String json, String location ->
+            def mod = new groovy.json.JsonSlurper().parseText(json).modList[0]
+            assert mod.url == expectedRepositoryUrl : "Unexpected ${location} URL"
+            assert mod.authorList == expectedAuthors : "Unexpected ${location} authors"
+            assert mod.credits == expectedCredits : "Unexpected ${location} credits"
+            assert mod.logoFile == expectedLogoFile : "Unexpected ${location} logo"
+        }
+        checkMetadata(processedMcmodInfoFile.getText('UTF-8'), 'processed mcmod.info')
+        assert new File(project.projectDir, 'src/main/resources/logo.png').isFile() : 'Missing source logo.png'
+
         expectedJarNames.each { name ->
             assert new File(libsDir, name).isFile() : "Missing expected artifact: ${new File(libsDir, name)}"
         }
@@ -75,13 +89,16 @@ tasks.register('verifyModVersionArtifact') {
                 assert entry != null : "Missing mcmod.info in ${jar.name}"
                 def stream = zip.getInputStream(entry)
                 try {
-                    assert stream.getText('UTF-8').contains(expectedMcmodVersion) :
+                    def jarMetadata = stream.getText('UTF-8')
+                    assert jarMetadata.contains(expectedMcmodVersion) :
                         "Jar mcmod.info.version does not match ${numericModVersion} in ${jar.name}"
+                    checkMetadata(jarMetadata, jar.name)
                 } finally {
                     stream.close()
                 }
                 assert zip.getEntry('codechicken/core/asm/Tags.class') != null :
                     "Missing Tags.class in ${jar.name}"
+                assert zip.getEntry('logo.png') != null : "Missing logo.png in ${jar.name}"
             } finally {
                 zip.close()
             }

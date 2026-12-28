@@ -6,7 +6,9 @@
     "description": "Base common code for all chickenbones mods. Supporters: JBoyJr",
     "version": "${modVersion}",
     "mcversion": "${minecraftVersion}",
-    "url": "https://github.com/GTNewHorizons/CodeChickenCore",
-    "authorList": ["ChickenBones", "GTNH Team"]
+    "url": "https://github.com/Max-Haswell/CodeChickenCore",
+    "authorList": ["Max_Haswell"],
+    "credits": "Original authors: ChickenBones, GTNH Team",
+    "logoFile": "/logo.png"
   }]
 }
