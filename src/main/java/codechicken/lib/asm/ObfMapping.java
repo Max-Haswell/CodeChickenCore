@@ -1,5 +1,6 @@
 package codechicken.lib.asm;
 
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -93,8 +94,11 @@ public class ObfMapping {
     public static class MCPRemapper extends Remapper implements LineProcessor<Void> {
 
         public static File[] getConfFiles() {
-            ConfigTag tag = ASMHelper.config.getTag("mappingDir")
-                    .setComment("Path to directory holding packaged.srg, fields.csv and methods.csv for mcp remapping");
+            ConfigTag tag = null;
+            if (ASMHelper.config != null) {
+                tag = ASMHelper.config.getTag("mappingDir")
+                        .setComment("Path to directory holding packaged.srg, fields.csv and methods.csv for mcp remapping");
+            }
             for (int i = 0; i < DIR_GUESSES + DIR_ASKS; i++) {
                 File dir = confDirectoryGuess(i, tag);
                 if (dir == null || dir.isFile()) continue;
@@ -107,7 +111,7 @@ public class ObfMapping {
                     continue;
                 }
 
-                tag.setValue(dir.getPath());
+                if (tag != null) tag.setValue(dir.getPath());
                 return mappings;
             }
 
@@ -121,7 +125,7 @@ public class ObfMapping {
             File mcDir = (File) FMLInjectionData.data()[6];
             switch (i) {
                 case 0:
-                    return tag.value != null ? new File(tag.getValue()) : null;
+                    return tag == null || tag.value == null ? null : new File(tag.getValue());
                 case 1:
                     return new File(mcDir, "../conf");
                 case 2:
@@ -146,6 +150,7 @@ public class ObfMapping {
                     final String gradleCsvDir = System.getProperty("net.minecraftforge.gradle.GradleStart.csvDir");
                     return gradleCsvDir != null ? new File(gradleCsvDir) : null;
                 default:
+                    if (GraphicsEnvironment.isHeadless()) return null;
                     JFileChooser fc = new JFileChooser(mcDir);
                     fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
                     fc.setDialogTitle("Select an mcp conf dir for the deobfuscator.");
