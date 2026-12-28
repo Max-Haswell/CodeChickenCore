@@ -15,10 +15,11 @@ import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 /**
  * Compatibility adapter for the private coremod wrapper used by Forge 1.7.10.
  *
- * <p>Forge does not expose a public API for adding an {@link IFMLLoadingPlugin} after coremod
- * discovery. Keep the required reflection in this class instead of spreading it through the
- * bootstrap code. The signature and field checks make an incompatible Forge installation fail
- * with a useful error instead of an incidental reflection exception.</p>
+ * <p>
+ * Forge does not expose a public API for adding an {@link IFMLLoadingPlugin} after coremod discovery. Keep the required
+ * reflection in this class instead of spreading it through the bootstrap code. The signature and field checks make an
+ * incompatible Forge installation fail with a useful error instead of an incidental reflection exception.
+ * </p>
  */
 final class FMLPluginInjector {
 

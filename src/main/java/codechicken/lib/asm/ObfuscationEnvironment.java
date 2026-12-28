@@ -5,9 +5,8 @@ import java.io.IOException;
 import net.minecraft.launchwrapper.Launch;
 
 /**
- * Detects the Minecraft naming environment without initializing the ASM mapping
- * classes. This class is deliberately independent of {@link ObfMapping} and
- * {@link ASMHelper}, whose static initializers can call back into each other
+ * Detects the Minecraft naming environment without initializing the ASM mapping classes. This class is deliberately
+ * independent of {@link ObfMapping} and {@link ASMHelper}, whose static initializers can call back into each other
  * during coremod bootstrap.
  */
 public final class ObfuscationEnvironment {

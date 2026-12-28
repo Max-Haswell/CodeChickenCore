@@ -34,15 +34,21 @@ public class ReflectionManager {
         if (class1 == Character.TYPE) return obj instanceof Character;
         if (class1 == Integer.TYPE)
             return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer;
-        if (class1 == Long.TYPE)
-            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
-                    || obj instanceof Long;
-        if (class1 == Float.TYPE)
-            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
-                    || obj instanceof Long || obj instanceof Float;
-        if (class1 == Double.TYPE)
-            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
-                    || obj instanceof Long || obj instanceof Float || obj instanceof Double;
+        if (class1 == Long.TYPE) return obj instanceof Byte || obj instanceof Short
+                || obj instanceof Character
+                || obj instanceof Integer
+                || obj instanceof Long;
+        if (class1 == Float.TYPE) return obj instanceof Byte || obj instanceof Short
+                || obj instanceof Character
+                || obj instanceof Integer
+                || obj instanceof Long
+                || obj instanceof Float;
+        if (class1 == Double.TYPE) return obj instanceof Byte || obj instanceof Short
+                || obj instanceof Character
+                || obj instanceof Integer
+                || obj instanceof Long
+                || obj instanceof Float
+                || obj instanceof Double;
         if (class1 == Boolean.TYPE) return obj instanceof Boolean;
 
         return false;

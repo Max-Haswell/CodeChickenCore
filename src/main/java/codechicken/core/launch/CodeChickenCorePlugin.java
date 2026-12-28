@@ -56,7 +56,8 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
         // mod jars continue to work. Production remains opt-in; an explicit property
         // value always takes precedence over the environment default.
         boolean deobfuscate = shouldInjectDeobfPlugin(
-                ObfuscationEnvironment.isObfuscated(), System.getProperty("ccc.dev.deobfuscate"));
+                ObfuscationEnvironment.isObfuscated(),
+                System.getProperty("ccc.dev.deobfuscate"));
         if (deobfuscate) {
             injectDeobfPlugin();
         }

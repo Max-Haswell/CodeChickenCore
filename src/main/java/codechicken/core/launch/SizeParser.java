@@ -13,8 +13,8 @@ final class SizeParser {
     private SizeParser() {}
 
     /**
-     * Parses values such as {@code 512B}, {@code 2K}, {@code 3MB}, and {@code 4GB}.
-     * A missing unit means bytes. Binary-unit conversion retains the legacy rounding behavior.
+     * Parses values such as {@code 512B}, {@code 2K}, {@code 3MB}, and {@code 4GB}. A missing unit means bytes.
+     * Binary-unit conversion retains the legacy rounding behavior.
      *
      * @throws IllegalArgumentException if the input is null, empty, negative, malformed, or out of range
      */
@@ -57,7 +57,8 @@ final class SizeParser {
         }
 
         double gibibytes = value * 1024 * 1024 * 1024L;
-        if (Double.isNaN(gibibytes) || Double.isInfinite(gibibytes) || gibibytes > Long.MAX_VALUE
+        if (Double.isNaN(gibibytes) || Double.isInfinite(gibibytes)
+                || gibibytes > Long.MAX_VALUE
                 || gibibytes < Long.MIN_VALUE) {
             // The legacy intermediate calculation can saturate even when the final byte count
             // fits in a long. Use the direct calculation for that edge case.

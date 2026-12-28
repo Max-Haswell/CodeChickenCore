@@ -18,9 +18,8 @@ class ASMReaderTest {
     @Test
     void readsBothIincOperands() {
         String resource = "list test\nILOAD 1\nIINC 1 -2\nRETURN\n";
-        Map<String, ASMBlock> blocks = ASMReader.loadResource(
-                new ByteArrayInputStream(resource.getBytes(StandardCharsets.UTF_8)),
-                "test.asm");
+        Map<String, ASMBlock> blocks = ASMReader
+                .loadResource(new ByteArrayInputStream(resource.getBytes(StandardCharsets.UTF_8)), "test.asm");
 
         IincInsnNode instruction = (IincInsnNode) blocks.get("test").list.get(1);
         assertEquals(1, instruction.var);
@@ -30,6 +29,7 @@ class ASMReaderTest {
     @Test
     void closesInputWhenReadingFails() {
         class FailingInput extends InputStream {
+
             boolean closed;
 
             @Override
