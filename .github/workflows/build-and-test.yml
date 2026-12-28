@@ -8,6 +8,12 @@ on:
     branches: [ master, main, release/** ]
   workflow_dispatch: {}
 
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+  statuses: write
+
 jobs:
   build-and-test:
     uses: GTNewHorizons/GTNH-Actions-Workflows/.github/workflows/build-and-test.yml@master
