@@ -41,8 +41,57 @@ tasks.register('verifyModVersion') {
     }
 }
 
+def generatedTagsFile = new File(project.buildDir, 'generated/sources/injectTags/codechicken/core/asm/Tags.java')
+def processedMcmodInfoFile = new File(project.buildDir, 'resources/main/mcmod.info')
+def libsDir = new File(project.buildDir, 'libs')
+def expectedJarNames = [
+    "CodeChickenCore-${artifactVersion}.jar",
+    "CodeChickenCore-${artifactVersion}-dev.jar",
+    "CodeChickenCore-${artifactVersion}-sources.jar"
+].toList()
+def expectedMcmodVersion = "\"version\": \"${numericModVersion}\""
+def expectedTagsVersion = "public static final String VERSION = \"${numericModVersion}\";"
+
+tasks.register('verifyModVersionArtifact') {
+    group = 'verification'
+    description = 'Checks generated metadata and the versions in release artifact names.'
+    dependsOn 'assemble'
+    doLast {
+        assert generatedTagsFile.isFile() : "Missing generated Tags source: ${generatedTagsFile}"
+        assert generatedTagsFile.getText('UTF-8').contains(expectedTagsVersion) :
+            "Generated Tags.VERSION does not match ${numericModVersion}"
+        assert processedMcmodInfoFile.isFile() : "Missing processed mcmod.info: ${processedMcmodInfoFile}"
+        assert processedMcmodInfoFile.getText('UTF-8').contains(expectedMcmodVersion) :
+            "Processed mcmod.info.version does not match ${numericModVersion}"
+
+        expectedJarNames.each { name ->
+            assert new File(libsDir, name).isFile() : "Missing expected artifact: ${new File(libsDir, name)}"
+        }
+        expectedJarNames.findAll { !it.endsWith('-sources.jar') }.each { name ->
+            def jar = new File(libsDir, name)
+            def zip = new java.util.zip.ZipFile(jar)
+            try {
+                def entry = zip.getEntry('mcmod.info')
+                assert entry != null : "Missing mcmod.info in ${jar.name}"
+                def stream = zip.getInputStream(entry)
+                try {
+                    assert stream.getText('UTF-8').contains(expectedMcmodVersion) :
+                        "Jar mcmod.info.version does not match ${numericModVersion} in ${jar.name}"
+                } finally {
+                    stream.close()
+                }
+                assert zip.getEntry('codechicken/core/asm/Tags.class') != null :
+                    "Missing Tags.class in ${jar.name}"
+            } finally {
+                zip.close()
+            }
+        }
+        println "Verified generated metadata and artifacts: ${expectedJarNames.join(', ')}"
+    }
+}
+
 test {
-    dependsOn 'verifyModVersion'
+    dependsOn 'verifyModVersion', 'verifyModVersionArtifact'
     useJUnitPlatform()
     testLogging {
         events "passed", "skipped", "failed"
