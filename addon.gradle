@@ -15,10 +15,10 @@ def artifactVersion = project.version.toString()
 project.ext.set('modVersion', numericModVersion)
 minecraft.injectedTags.put('VERSION', numericModVersion)
 def injectedModVersion = minecraft.injectedTags.get().get('VERSION')?.toString()
+def toolchainModule = project.extensions.findByName('toolchainModule')
 def mcmodInfoVersion = null
 
-if (project.extensions.extraProperties.has('gtnhToolchainModule')) {
-    def toolchainModule = project.extensions.extraProperties.get('gtnhToolchainModule')
+if (toolchainModule != null) {
     toolchainModule.mcmodInfoProperties.put('modVersion', numericModVersion)
     mcmodInfoVersion = toolchainModule.mcmodInfoProperties.get().get('modVersion')?.toString()
 }
