@@ -187,7 +187,7 @@ public class CCRenderState {
 
     public static <T> T copyOf(VertexAttribute<T> attr, T src, int length) {
         T dst = attr.newArray(length);
-        arrayCopy(src, 0, dst, 0, Array.getLength(src));
+        arrayCopy(src, 0, dst, 0, Math.min(Array.getLength(src), length));
         return dst;
     }
 

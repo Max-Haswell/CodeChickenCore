@@ -18,6 +18,12 @@ class CCRenderStateTest {
     }
 
     @Test
+    void copiesOnlyAvailableEntriesWhenShrinking() {
+        int[] copy = CCRenderState.copyOf(CCRenderState.colourAttrib(), new int[] { 1, 2, 3 }, 2);
+        assertArrayEquals(new int[] { 1, 2 }, copy);
+    }
+
+    @Test
     void copiesObjectAttributesWithoutSharingMutableEntries() {
         Vector3[] source = { new Vector3(1, 2, 3) };
         Vector3[] copy = CCRenderState.copyOf(CCRenderState.normalAttrib(), source, 2);

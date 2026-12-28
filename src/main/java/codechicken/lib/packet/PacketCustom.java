@@ -245,9 +245,11 @@ public final class PacketCustom implements MCDataInput, MCDataOutput {
     }
 
     private void compressPayload() {
-        if ((byteBuf.getUnsignedByte(0) & 0x80) != 0) return;
+        int packetStart = byteBuf.readerIndex();
+        if (byteBuf.readableBytes() < 1) throw new IllegalArgumentException("Missing packet type");
+        if ((byteBuf.getUnsignedByte(packetStart) & 0x80) != 0) return;
 
-        int payloadLength = byteBuf.writerIndex() - 1;
+        int payloadLength = byteBuf.readableBytes() - 1;
         if (payloadLength < 0) throw new IllegalArgumentException("Missing packet payload");
         if (payloadLength > MAX_DECOMPRESSED_SIZE)
             throw new IllegalArgumentException("Packet payload exceeds 2 MiB decompressed limit: " + payloadLength);
@@ -257,7 +259,7 @@ public final class PacketCustom implements MCDataInput, MCDataOutput {
             // Absolute reads support heap, direct, and sliced buffers without
             // changing the packet's reader index.
             byte[] input = new byte[payloadLength];
-            byteBuf.getBytes(1, input);
+            byteBuf.getBytes(packetStart + 1, input);
             deflater.setInput(input);
             deflater.finish();
 

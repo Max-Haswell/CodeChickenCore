@@ -25,6 +25,13 @@ class SizeParserTest {
     }
 
     @Test
+    void handlesLongBoundariesWithoutSilentOverflow() {
+        assertEquals(Long.MAX_VALUE, SizeParser.parse(Long.toString(Long.MAX_VALUE)));
+        assertThrows(IllegalArgumentException.class, () -> SizeParser.parse("9223372036854775808"));
+        assertThrows(IllegalArgumentException.class, () -> SizeParser.parse("8589934592G"));
+    }
+
+    @Test
     void rejectsEmptyAndMalformedInputClearly() {
         assertThrows(IllegalArgumentException.class, () -> SizeParser.parse(null));
         assertThrows(IllegalArgumentException.class, () -> SizeParser.parse(""));

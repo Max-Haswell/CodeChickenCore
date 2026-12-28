@@ -157,6 +157,28 @@ public class PacketCustomTest {
         }
     }
 
+    @Test
+    public void compressesOutgoingBufferWithNonZeroReaderIndex() throws Exception {
+        byte[] data = new byte[40000];
+        Arrays.fill(data, (byte) 42);
+        PacketCustom outgoing = new PacketCustom("PacketTest", 7);
+        ByteBuf prefixed = Unpooled.directBuffer().writeLong(-1).writeByte(7).writeBytes(data);
+        prefixed.readerIndex(8);
+        replaceByteBuf(outgoing, prefixed);
+
+        try {
+            FMLProxyPacket wire = outgoing.toPacket();
+            try {
+                assertEquals(0x87, wire.payload().getUnsignedByte(0));
+                assertDecoded(wire.payload().retain(), data);
+            } finally {
+                wire.payload().release();
+            }
+        } finally {
+            outgoing.getByteBuf().release();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     public void repeatedSerializationPreservesCompressedPayload(boolean forceCompression) {

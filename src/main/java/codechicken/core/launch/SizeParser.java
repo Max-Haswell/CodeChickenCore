@@ -1,5 +1,8 @@
 package codechicken.core.launch;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -9,6 +12,10 @@ final class SizeParser {
     private static final Pattern SIZE_PATTERN = Pattern.compile(
             "^\\s*([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)\\s*([KMG]?)B?\\s*$",
             Pattern.CASE_INSENSITIVE);
+    private static final BigDecimal GIBIBYTE = BigDecimal.valueOf(1024L * 1024L * 1024L);
+    private static final BigDecimal MAX_LONG_DECIMAL = BigDecimal.valueOf(Long.MAX_VALUE);
+    private static final BigInteger MAX_LONG = BigInteger.valueOf(Long.MAX_VALUE);
+    private static final BigInteger KIB = BigInteger.valueOf(1024L);
 
     private SizeParser() {}
 
@@ -25,61 +32,48 @@ final class SizeParser {
         Matcher matcher = SIZE_PATTERN.matcher(text);
         if (!matcher.matches()) throw new IllegalArgumentException("Invalid size: " + text);
 
-        final double value;
+        final BigDecimal value;
         try {
-            value = Double.parseDouble(matcher.group(1));
+            value = new BigDecimal(matcher.group(1));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Invalid size: " + text, e);
         }
 
-        if (value < 0) throw new IllegalArgumentException("Size must not be negative: " + text);
+        if (value.signum() < 0) throw new IllegalArgumentException("Size must not be negative: " + text);
 
         char unit = matcher.group(2).isEmpty() ? 'B' : Character.toUpperCase(matcher.group(2).charAt(0));
-        double multiplier;
+        final BigDecimal multiplier;
+        final int divisions;
         switch (unit) {
             case 'K':
-                multiplier = 1024;
+                multiplier = BigDecimal.valueOf(1024L);
+                divisions = 2;
                 break;
             case 'M':
-                multiplier = 1024 * 1024;
+                multiplier = BigDecimal.valueOf(1024L * 1024L);
+                divisions = 1;
                 break;
             case 'G':
-                multiplier = 1024 * 1024 * 1024;
+                multiplier = GIBIBYTE;
+                divisions = 0;
                 break;
             default:
-                multiplier = 1;
+                multiplier = BigDecimal.ONE;
+                divisions = 3;
                 break;
         }
 
-        double bytes = value * multiplier;
-        if (Double.isNaN(bytes) || Double.isInfinite(bytes) || bytes > Long.MAX_VALUE || bytes < Long.MIN_VALUE) {
+        if (value.multiply(multiplier).compareTo(MAX_LONG_DECIMAL) > 0) {
             throw new IllegalArgumentException("Size is out of range: " + text);
-        }
-
-        double gibibytes = value * 1024 * 1024 * 1024L;
-        if (Double.isNaN(gibibytes) || Double.isInfinite(gibibytes)
-                || gibibytes > Long.MAX_VALUE
-                || gibibytes < Long.MIN_VALUE) {
-            // The legacy intermediate calculation can saturate even when the final byte count
-            // fits in a long. Use the direct calculation for that edge case.
-            return Math.round(bytes);
         }
 
         // Keep the legacy calculation for normal inputs. In particular, converting through
         // GiB before dividing preserves the rounding behavior of existing configurations.
-        long result = Math.round(gibibytes);
-        switch (unit) {
-            default:
-                result /= 1024;
-                // fall through
-            case 'K':
-                result /= 1024;
-                // fall through
-            case 'M':
-                result /= 1024;
-                // fall through
-            case 'G':
-                return result;
-        }
+        // BigDecimal/BigInteger prevent the intermediate calculation from overflowing when
+        // the final byte count is still representable by a long.
+        BigInteger scaled = value.multiply(GIBIBYTE).setScale(0, RoundingMode.HALF_UP).toBigInteger();
+        BigInteger result = scaled.divide(KIB.pow(divisions));
+        if (result.compareTo(MAX_LONG) > 0) throw new IllegalArgumentException("Size is out of range: " + text);
+        return result.longValue();
     }
 }
