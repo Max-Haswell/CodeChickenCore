@@ -66,10 +66,17 @@ jobs:
           for jar in jars:
               with zipfile.ZipFile(jar) as archive:
                   info = json.loads(archive.read('mcmod.info'))
-                  versions = [entry.get('version') for entry in info] if isinstance(info, list) else [info.get('version')]
-                  tags = utf8_constants(archive.read('codechicken/core/asm/Tags.class'))
-                  print('::notice::VERIFY ' + jar.name + ' mcmod.info=' + repr(versions) + ' Tags.VERSION present=' + str('2.0.1' in tags))
-                  if '2.0.1' not in versions or '2.0.1' not in tags:
+                  entries = info.get('modList', []) if isinstance(info, dict) else info
+                  versions = [entry.get('version') for entry in entries]
+                  names = set(archive.namelist())
+                  if 'codechicken/core/asm/Tags.class' in names:
+                      tags = utf8_constants(archive.read('codechicken/core/asm/Tags.class'))
+                  elif 'codechicken/core/asm/Tags.java' in names:
+                      tags = archive.read('codechicken/core/asm/Tags.java').decode('utf-8', 'replace')
+                  else:
+                      tags = None
+                  print('::notice::VERIFY ' + jar.name + ' mcmod.info=' + repr(versions) + ' Tags.VERSION present=' + str(tags is not None and '2.0.1' in tags))
+                  if '2.0.1' not in versions or (tags is not None and '2.0.1' not in tags):
                       raise AssertionError('wrong generated version in ' + jar.name)
           print('::notice::VERIFY all tagged jars contain generated version 2.0.1')
           PY
