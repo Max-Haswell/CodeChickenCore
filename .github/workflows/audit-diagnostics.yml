@@ -1,0 +1,31 @@
+name: Audit diagnostics
+on:
+  workflow_dispatch: {}
+permissions:
+  actions: read
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: 1514621257-reports
+          path: reports
+          run-id: 52255328592
+          github-token: ${{ github.token }}
+      - name: List and inspect reports
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for file in Path('reports').rglob('*'):
+              if not file.is_file():
+                  continue
+              print('::notice::Artifact file: ' + str(file))
+              if file.suffix in ('.txt', '.xml', '.html', '.json'):
+                  text = file.read_text(errors='replace')
+                  for line in text.splitlines():
+                      if any(word in line.lower() for word in ('fail', 'error', 'spotless', 'exception')):
+                          print('::notice::' + str(file) + ': ' + line[:1000])
+          PY
