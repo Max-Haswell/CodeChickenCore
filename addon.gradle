@@ -43,6 +43,7 @@ tasks.register('verifyModVersion') {
 
 def generatedTagsFile = new File(project.buildDir, 'generated/sources/injectTags/codechicken/core/asm/Tags.java')
 def processedMcmodInfoFile = new File(project.buildDir, 'resources/main/mcmod.info')
+def sourceLogoFile = new File(project.projectDir, 'src/main/resources/logo.png')
 def libsDir = new File(project.buildDir, 'libs')
 def expectedJarNames = [
     "CodeChickenCore-${artifactVersion}.jar",
@@ -76,7 +77,7 @@ tasks.register('verifyModVersionArtifact') {
             assert mod.logoFile == expectedLogoFile : "Unexpected ${location} logo"
         }
         checkMetadata(processedMcmodInfoFile.getText('UTF-8'), 'processed mcmod.info')
-        assert new File(project.projectDir, 'src/main/resources/logo.png').isFile() : 'Missing source logo.png'
+        assert sourceLogoFile.isFile() : 'Missing source logo.png'
 
         expectedJarNames.each { name ->
             assert new File(libsDir, name).isFile() : "Missing expected artifact: ${new File(libsDir, name)}"
