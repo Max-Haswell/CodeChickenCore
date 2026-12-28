@@ -164,16 +164,20 @@ public class GuiModListScroll {
      * Does not add the last 10 px space before the description normally starts Ignores empty child mods expecting a
      * background draw overwrite
      */
-    private static int calcDescY(GuiModList gui, ModContainer mod) {
-        ModMetadata meta = mod.getMetadata();
+    static int calculateDescriptionY(boolean logoVisible, boolean hasCredits, boolean hasChildMods) {
         int y = 35;
-        if (!!meta.logoFile.isEmpty()
-                && ReflectionManager.getField(GuiModList.class, ResourceLocation.class, gui, "cachedLogo") != null)
-            y += 65;
+        if (logoVisible) y += 65;
         y += 12; // title
         y += 40; // necessary lines
-        if (!meta.credits.isEmpty()) y += 10;
-        if (!meta.childMods.isEmpty()) y += 10;
+        if (hasCredits) y += 10;
+        if (hasChildMods) y += 10;
         return y;
+    }
+
+    private static int calcDescY(GuiModList gui, ModContainer mod) {
+        ModMetadata meta = mod.getMetadata();
+        boolean logoVisible = !meta.logoFile.isEmpty()
+                && ReflectionManager.getField(GuiModList.class, ResourceLocation.class, gui, "cachedLogo") != null;
+        return calculateDescriptionY(logoVisible, !meta.credits.isEmpty(), !meta.childMods.isEmpty());
     }
 }

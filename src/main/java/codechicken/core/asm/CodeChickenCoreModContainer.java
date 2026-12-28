@@ -34,6 +34,7 @@ public class CodeChickenCoreModContainer extends DummyModContainer {
         modMetadata.name = "CodeChicken Core";
         modMetadata.modId = "CodeChickenCore";
         modMetadata.version = Tags.VERSION;
+        modMetadata.description = "Base common code for all chickenbones mods. Supporters: JBoyJr";
         modMetadata.authorList = Arrays.asList("Max_Haswell");
         modMetadata.credits = "Original authors: ChickenBones, GTNH Team";
         modMetadata.url = "https://github.com/Max-Haswell/CodeChickenCore";
