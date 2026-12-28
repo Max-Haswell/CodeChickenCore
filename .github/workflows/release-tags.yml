@@ -4,6 +4,9 @@ name: Release tagged build
 on:
   push:
     tags: [ '*' ]
+  # Automatic releases dispatch this workflow after creating a new vN tag.
+  # GITHUB_TOKEN tag pushes do not trigger another workflow run by themselves.
+  workflow_dispatch: {}
 
 permissions:
   contents: write
