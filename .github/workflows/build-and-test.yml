@@ -18,3 +18,35 @@ jobs:
   build-and-test:
     uses: GTNewHorizons/GTNH-Actions-Workflows/.github/workflows/build-and-test.yml@master
     secrets: inherit
+
+  diagnose-test-failures:
+    name: Diagnose test failures
+    needs: build-and-test
+    if: ${{ failure() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ github.repository_id }}-reports
+          path: reports
+      - name: Publish JUnit failures as annotations
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          files = list(Path('reports').rglob('*.xml'))
+          if not files:
+              print('::error::No JUnit XML files were found in the reports artifact')
+          for file in files:
+              try:
+                  root = ET.parse(file).getroot()
+              except ET.ParseError:
+                  continue
+              for case in root.iter('testcase'):
+                  for problem in list(case.findall('failure')) + list(case.findall('error')):
+                      message = problem.get('message') or problem.text or 'unknown test failure'
+                      name = case.get('classname', '') + '.' + case.get('name', '')
+                      print('::error::' + name + ': ' + message.replace('\n', ' ')[:1500])
+          PY
