@@ -96,8 +96,8 @@ public class ObfMapping {
         public static File[] getConfFiles() {
             ConfigTag tag = null;
             if (ASMHelper.config != null) {
-                tag = ASMHelper.config.getTag("mappingDir")
-                        .setComment("Path to directory holding packaged.srg, fields.csv and methods.csv for mcp remapping");
+                tag = ASMHelper.config.getTag("mappingDir").setComment(
+                        "Path to directory holding packaged.srg, fields.csv and methods.csv for mcp remapping");
             }
             for (int i = 0; i < DIR_GUESSES + DIR_ASKS; i++) {
                 File dir = confDirectoryGuess(i, tag);
