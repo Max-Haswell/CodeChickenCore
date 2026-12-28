@@ -24,24 +24,28 @@ public class ReflectionManager {
     }
 
     public static boolean isInstance(Class<?> class1, Object obj) {
-        Class<?> primitive = primitiveWrappers.get(class1);
-        if (primitive != null) {
-            if (primitive == Long.class && Long.class.isInstance(obj)) return true;
-            if ((primitive == Long.class || primitive == Integer.class) && Integer.class.isInstance(obj)) return true;
-            if ((primitive == Long.class || primitive == Integer.class || primitive == Short.class)
-                    && Short.class.isInstance(obj))
-                return true;
-            if ((primitive == Long.class || primitive == Integer.class
-                    || primitive == Short.class
-                    || primitive == Byte.class) && Integer.class.isInstance(obj))
-                return true;
+        if (!class1.isPrimitive()) return class1.isInstance(obj);
+        if (obj == null) return false;
 
-            if (primitive == Double.class && Double.class.isInstance(obj)) return true;
-            if ((primitive == Double.class || primitive == Float.class) && Float.class.isInstance(obj)) return true;
+        // Method.invoke and Constructor.newInstance permit unboxing followed by
+        // a widening primitive conversion, but never a narrowing conversion.
+        if (class1 == Byte.TYPE) return obj instanceof Byte;
+        if (class1 == Short.TYPE) return obj instanceof Byte || obj instanceof Short;
+        if (class1 == Character.TYPE) return obj instanceof Character;
+        if (class1 == Integer.TYPE)
+            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer;
+        if (class1 == Long.TYPE)
+            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
+                    || obj instanceof Long;
+        if (class1 == Float.TYPE)
+            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
+                    || obj instanceof Long || obj instanceof Float;
+        if (class1 == Double.TYPE)
+            return obj instanceof Byte || obj instanceof Short || obj instanceof Character || obj instanceof Integer
+                    || obj instanceof Long || obj instanceof Float || obj instanceof Double;
+        if (class1 == Boolean.TYPE) return obj instanceof Boolean;
 
-            return primitive.isInstance(obj);
-        }
-        return class1.isInstance(obj);
+        return false;
     }
 
     public static Class<?> findClass(String name) {

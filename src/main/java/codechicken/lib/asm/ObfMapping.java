@@ -215,17 +215,15 @@ public class ObfMapping {
         }
     }
 
-    public static ObfRemapper obfMapper = new ObfRemapper();
+    public static final boolean obfuscated = ObfuscationEnvironment.isObfuscated();
+    public static ObfRemapper obfMapper = obfuscated ? new ObfRemapper() : null;
     public static Remapper mcpMapper = null;
 
     public static void loadMCPRemapper() {
         if (mcpMapper == null) mcpMapper = new MCPRemapper();
     }
 
-    public static final boolean obfuscated;
-
     static {
-        obfuscated = ObfuscationEnvironment.isObfuscated();
         if (!obfuscated) loadMCPRemapper();
     }
 

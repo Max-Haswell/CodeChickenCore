@@ -1,5 +1,6 @@
 package codechicken.lib.packet;
 
+import java.io.ByteArrayOutputStream;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.zip.DataFormatException;
@@ -247,26 +248,40 @@ public final class PacketCustom implements MCDataInput, MCDataOutput {
         if ((byteBuf.getUnsignedByte(0) & 0x80) != 0) return;
 
         int payloadLength = byteBuf.writerIndex() - 1;
+        if (payloadLength < 0) throw new IllegalArgumentException("Missing packet payload");
         if (payloadLength > MAX_DECOMPRESSED_SIZE)
             throw new IllegalArgumentException("Packet payload exceeds 2 MiB decompressed limit: " + payloadLength);
 
         Deflater deflater = new Deflater();
         try {
-            byteBuf.readerIndex(1);
-            deflater.setInput(byteBuf.array(), byteBuf.readerIndex(), payloadLength);
+            // Absolute reads support heap, direct, and sliced buffers without
+            // changing the packet's reader index.
+            byte[] input = new byte[payloadLength];
+            byteBuf.getBytes(1, input);
+            deflater.setInput(input);
             deflater.finish();
-            ByteBuf compressedPayload = Unpooled.buffer(payloadLength + 5);
-            int compressedLength = deflater.deflate(compressedPayload.array(), 5, payloadLength);
-            if (compressedLength >= payloadLength - 5 || !deflater.finished()) return;
 
-            compressedPayload.setByte(0, type | 0x80);
-            compressedPayload.setInt(1, payloadLength);
-            compressedPayload.writerIndex(compressedLength + 5);
-            byteBuf = compressedPayload;
+            ByteArrayOutputStream compressed = new ByteArrayOutputStream(Math.min(payloadLength, 8192));
+            byte[] chunk = new byte[Math.max(1, Math.min(payloadLength, 8192))];
+            while (!deflater.finished()) {
+                int count = deflater.deflate(chunk);
+                if (count == 0) throw new IllegalStateException("Could not compress packet payload");
+                compressed.write(chunk, 0, count);
+            }
+            byte[] compressedData = compressed.toByteArray();
+            if (compressedData.length >= payloadLength - 5) return;
+
+            // The compressed representation is smaller than the original, so
+            // the existing buffer has enough capacity. Reusing it also avoids
+            // leaking the replaced buffer or invalidating caller references.
+            byteBuf.clear();
+            byteBuf.writeByte(type | 0x80);
+            byteBuf.writeInt(payloadLength);
+            byteBuf.writeBytes(compressedData, 0, compressedData.length);
+            type |= 0x80;
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
-            byteBuf.readerIndex(0);
             deflater.end();
         }
     }

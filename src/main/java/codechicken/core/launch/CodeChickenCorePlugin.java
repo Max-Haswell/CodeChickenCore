@@ -114,26 +114,28 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
             String err = "This version of " + mod + " does not support minecraft version " + mcVersion;
             logger.error(err);
 
-            JEditorPane ep = new JEditorPane(
-                    "text/html",
-                    "<html>" + err
-                            + "<br>Remove it from your coremods folder and check <a href=\"https://github.com/GTNewHorizons/CodeChickenCore\">here</a> for updates"
-                            + "</html>");
+            if (!GraphicsEnvironment.isHeadless()) {
+                JEditorPane ep = new JEditorPane(
+                        "text/html",
+                        "<html>" + err
+                                + "<br>Remove it from your coremods folder and check <a href=\"https://github.com/GTNewHorizons/CodeChickenCore\">here</a> for updates"
+                                + "</html>");
 
-            ep.setEditable(false);
-            ep.setOpaque(false);
-            ep.addHyperlinkListener(new HyperlinkListener() {
+                ep.setEditable(false);
+                ep.setOpaque(false);
+                ep.addHyperlinkListener(new HyperlinkListener() {
 
-                @Override
-                public void hyperlinkUpdate(HyperlinkEvent event) {
-                    try {
-                        if (event.getEventType().equals(HyperlinkEvent.EventType.ACTIVATED))
-                            Desktop.getDesktop().browse(event.getURL().toURI());
-                    } catch (Exception ignored) {}
-                }
-            });
+                    @Override
+                    public void hyperlinkUpdate(HyperlinkEvent event) {
+                        try {
+                            if (event.getEventType().equals(HyperlinkEvent.EventType.ACTIVATED))
+                                Desktop.getDesktop().browse(event.getURL().toURI());
+                        } catch (Exception ignored) {}
+                    }
+                });
 
-            JOptionPane.showMessageDialog(null, ep, "Fatal error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(null, ep, "Fatal error", JOptionPane.ERROR_MESSAGE);
+            }
             System.exit(1);
         }
     }

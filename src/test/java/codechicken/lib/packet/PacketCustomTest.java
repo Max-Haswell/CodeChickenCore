@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.zip.Deflater;
 
@@ -135,6 +136,27 @@ public class PacketCustomTest {
         }
     }
 
+    @Test
+    public void compressesDirectOutgoingBuffers() throws Exception {
+        byte[] data = new byte[40000];
+        Arrays.fill(data, (byte) 42);
+        PacketCustom outgoing = new PacketCustom("PacketTest", 7);
+        ByteBuf direct = Unpooled.directBuffer().writeByte(7).writeBytes(data);
+        replaceByteBuf(outgoing, direct);
+
+        try {
+            FMLProxyPacket wire = outgoing.toPacket();
+            try {
+                assertEquals(0x87, wire.payload().getUnsignedByte(0));
+                assertDecoded(wire.payload().retain(), data);
+            } finally {
+                wire.payload().release();
+            }
+        } finally {
+            outgoing.getByteBuf().release();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
     public void repeatedSerializationPreservesCompressedPayload(boolean forceCompression) {
@@ -166,6 +188,14 @@ public class PacketCustomTest {
         } finally {
             outgoing.getByteBuf().release();
         }
+    }
+
+    private static void replaceByteBuf(PacketCustom packet, ByteBuf replacement) throws Exception {
+        Field field = PacketCustom.class.getDeclaredField("byteBuf");
+        field.setAccessible(true);
+        ByteBuf previous = (ByteBuf) field.get(packet);
+        field.set(packet, replacement);
+        previous.release();
     }
 
     private static ByteBuf compressed(byte[] data) {

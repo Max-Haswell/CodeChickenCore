@@ -371,8 +371,7 @@ public class ASMReader {
         HashMap<String, ASMBlock> blocks = new HashMap<String, ASMBlock>();
         String current = "unnamed";
         ASMBlock block = new ASMBlock();
-        try {
-            BufferedReader r = new BufferedReader(new InputStreamReader(in));
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(in))) {
             String line;
             while ((line = r.readLine()) != null) {
                 {
@@ -437,7 +436,7 @@ public class ASMReader {
                                 else insn = new LdcInsnNode(Integer.valueOf(cst));
                                 break;
                             case IINC_INSN:
-                                insn = new IincInsnNode(opcode, Integer.parseInt(split[1]));
+                                insn = new IincInsnNode(Integer.parseInt(split[1]), Integer.parseInt(split[2]));
                                 break;
                             case LABEL:
                                 throw new Exception("Use L# for labels");
@@ -459,7 +458,6 @@ public class ASMReader {
                 }
             }
 
-            r.close();
             if (block.list.size() > 0) blocks.put(current, block);
         } catch (IOException e) {
             throw new RuntimeException("Failed to read ASM resource: " + res, e);

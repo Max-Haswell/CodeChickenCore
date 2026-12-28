@@ -6,7 +6,7 @@ public class DefaultingConfigFile extends ConfigFile {
 
     public DefaultingConfigFile(File file) {
         super();
-        if (file.exists()) load(file);
+        if (file != null && file.exists()) load(file);
     }
 
     @Override

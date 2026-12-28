@@ -22,9 +22,14 @@ public class ConfigFile extends ConfigTagParent {
     protected ConfigFile() {}
 
     protected void load(File file) {
+        if (file == null) throw new IllegalArgumentException("Config file must not be null");
+
         try {
-            if (!file.getParentFile().exists()) file.getParentFile().mkdirs();
-            if (!file.exists()) file.createNewFile();
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory())
+                throw new IOException("Could not create config directory: " + parent);
+            if (!file.exists() && !file.createNewFile() && !file.isFile())
+                throw new IOException("Could not create config file: " + file);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -34,10 +39,7 @@ public class ConfigFile extends ConfigTagParent {
 
     protected void loadConfig() {
         loading = true;
-        BufferedReader reader;
-        try {
-            reader = new BufferedReader(new FileReader(file));
-
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             while (true) {
                 reader.mark(2000);
                 String line = reader.readLine();
@@ -50,13 +52,11 @@ public class ConfigFile extends ConfigTagParent {
                 }
             }
             loadChildren(reader);
-            reader.close();
-
         } catch (IOException e) {
             throw new RuntimeException(e);
+        } finally {
+            loading = false;
         }
-
-        loading = false;
     }
 
     @Override
@@ -90,18 +90,14 @@ public class ConfigFile extends ConfigTagParent {
     public void saveConfig() {
         if (loading) return;
 
-        PrintWriter writer;
-        try {
-            writer = new PrintWriter(file);
+        try (PrintWriter writer = new PrintWriter(file)) {
+            writeComment(writer, 0);
+            ConfigFile.writeLine(writer, "", 0);
+            saveTagTree(writer, 0, "");
+            writer.flush();
         } catch (FileNotFoundException e) {
             throw new RuntimeException(e);
         }
-
-        writeComment(writer, 0);
-        ConfigFile.writeLine(writer, "", 0);
-        saveTagTree(writer, 0, "");
-        writer.flush();
-        writer.close();
     }
 
     public boolean isLoading() {
