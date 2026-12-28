@@ -15,7 +15,7 @@ def artifactVersion = project.version.toString()
 project.ext.set('modVersion', numericModVersion)
 minecraft.injectedTags.put('VERSION', numericModVersion)
 def injectedModVersion = minecraft.injectedTags.get().get('VERSION')?.toString()
-def toolchainModule = project.extensions.findByName('toolchainModule')
+def toolchainModule = project.extensions.getByName('gtnhGradle').getExtensions().findByName('toolchainModule')
 def mcmodInfoVersion = null
 
 if (toolchainModule != null) {
@@ -33,10 +33,11 @@ tasks.register('verifyModVersion') {
     group = 'verification'
     description = 'Checks numeric mod metadata without changing the release artifact version.'
     doLast {
+        println "CodeChickenCore metadata version: ${numericModVersion}; artifact version: ${artifactVersion}; " +
+            "Tags.VERSION: ${injectedModVersion}; mcmod.info.version: ${mcmodInfoVersion}"
         assert numericModVersion ==~ /\d+\.\d+\.\d+/
-        assert injectedModVersion == numericModVersion
-        assert mcmodInfoVersion == numericModVersion
-        println "CodeChickenCore metadata version: ${numericModVersion}; artifact version: ${artifactVersion}"
+        assert injectedModVersion == numericModVersion : "Tags.VERSION was ${injectedModVersion}"
+        assert mcmodInfoVersion == numericModVersion : "mcmod.info.version was ${mcmodInfoVersion}"
     }
 }
 
