@@ -9,7 +9,8 @@ class CodeChickenCoreModContainerTest {
     @Test
     void metadataIdentifiesForkAndOriginalAuthors() {
         CodeChickenCoreModContainer container = new CodeChickenCoreModContainer();
-        assertEquals("Base common code for all chickenbones mods. Supporters: JBoyJr",
+        assertEquals(
+                "Base common code for all chickenbones mods. Supporters: JBoyJr",
                 container.getMetadata().description);
         assertEquals("Max_Haswell", container.getMetadata().getAuthorList());
         assertEquals("Original authors: ChickenBones, GTNH Team", container.getMetadata().credits);
