@@ -1,0 +1,75 @@
+name: Audit tagged artifact verification
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2.0.1
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: zulu
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build tagged artifacts
+        run: |
+          chmod +x gradlew
+          ./gradlew --build-cache --stacktrace setupCIWorkspace assemble
+      - name: Verify version metadata
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import struct
+          import zipfile
+
+          def utf8_constants(data):
+              if data[:4] != b'\xca\xfe\xba\xbe':
+                  raise AssertionError('not a class file')
+              count = struct.unpack_from('>H', data, 8)[0]
+              offset = 10
+              values = []
+              index = 1
+              while index < count:
+                  tag = data[offset]
+                  offset += 1
+                  if tag == 1:
+                      length = struct.unpack_from('>H', data, offset)[0]
+                      offset += 2
+                      values.append(data[offset:offset + length].decode('utf-8', 'replace'))
+                      offset += length
+                  elif tag in (3, 4):
+                      offset += 4
+                  elif tag in (5, 6):
+                      offset += 8
+                      index += 1
+                  elif tag in (7, 8, 16, 19, 20):
+                      offset += 2
+                  elif tag in (9, 10, 11, 12, 17, 18):
+                      offset += 4
+                  elif tag == 15:
+                      offset += 3
+                  else:
+                      raise AssertionError('unknown class constant tag ' + str(tag))
+                  index += 1
+              return values
+
+          jars = sorted(Path('build/libs').glob('*.jar'))
+          if not jars:
+              raise AssertionError('no jars built')
+          for jar in jars:
+              with zipfile.ZipFile(jar) as archive:
+                  info = json.loads(archive.read('mcmod.info'))
+                  versions = [entry.get('version') for entry in info] if isinstance(info, list) else [info.get('version')]
+                  tags = utf8_constants(archive.read('codechicken/core/asm/Tags.class'))
+                  print('::notice::VERIFY ' + jar.name + ' mcmod.info=' + repr(versions) + ' Tags.VERSION present=' + str('2.0.1' in tags))
+                  if '2.0.1' not in versions or '2.0.1' not in tags:
+                      raise AssertionError('wrong generated version in ' + jar.name)
+          print('::notice::VERIFY all tagged jars contain generated version 2.0.1')
+          PY
