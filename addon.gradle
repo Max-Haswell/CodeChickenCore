@@ -1,13 +1,47 @@
+// Forge and dependent mods compare numeric versions. Keep the Git tag and
+// artifact version unchanged, but expose a numeric version through both
+// metadata paths used by the mod.
+def configuredModVersion = project.findProperty('modVersion')?.toString() ?: '3.0.0'
+def releaseTag = [
+    System.getenv('RELEASE_VERSION'),
+    System.getenv('VERSION'),
+    project.version?.toString()
+].find { value -> value != null && (value ==~ /v\d+/) }
+def numericModVersion = (releaseTag == null
+    ? configuredModVersion
+    : "${releaseTag.substring(1)}.0.0").toString()
+def artifactVersion = project.version.toString()
+
+project.ext.set('modVersion', numericModVersion)
+minecraft.injectedTags.put('VERSION', numericModVersion)
+def injectedModVersion = minecraft.injectedTags.get().get('VERSION')?.toString()
+def mcmodInfoVersion = null
+
+if (project.extensions.extraProperties.has('gtnhToolchainModule')) {
+    def toolchainModule = project.extensions.extraProperties.get('gtnhToolchainModule')
+    toolchainModule.mcmodInfoProperties.put('modVersion', numericModVersion)
+    mcmodInfoVersion = toolchainModule.mcmodInfoProperties.get().get('modVersion')?.toString()
+}
+
 minecraft {
     if (replaceGradleTokenInFile) {
         tagReplacementFiles.add "CodeChickenCorePlugin.java"
-        if(gradleTokenVersion) {
-            injectedTags.put gradleTokenVersion, versionDetails().lastTag
-        }
+    }
+}
+
+tasks.register('verifyModVersion') {
+    group = 'verification'
+    description = 'Checks numeric mod metadata without changing the release artifact version.'
+    doLast {
+        assert numericModVersion ==~ /\d+\.\d+\.\d+/
+        assert injectedModVersion == numericModVersion
+        assert mcmodInfoVersion == numericModVersion
+        println "CodeChickenCore metadata version: ${numericModVersion}; artifact version: ${artifactVersion}"
     }
 }
 
 test {
+    dependsOn 'verifyModVersion'
     useJUnitPlatform()
     testLogging {
         events "passed", "skipped", "failed"
