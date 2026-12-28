@@ -9,7 +9,6 @@ import java.util.Map.Entry;
 
 import javax.swing.JFileChooser;
 
-import net.minecraft.launchwrapper.Launch;
 import net.minecraftforge.common.ForgeVersion;
 
 import org.objectweb.asm.ClassVisitor;
@@ -226,12 +225,8 @@ public class ObfMapping {
     public static final boolean obfuscated;
 
     static {
-        boolean obf = true;
-        try {
-            obf = Launch.classLoader.getClassBytes("net.minecraft.world.World") == null;
-        } catch (IOException ignored) {}
-        obfuscated = obf;
-        if (!obf) loadMCPRemapper();
+        obfuscated = ObfuscationEnvironment.isObfuscated();
+        if (!obfuscated) loadMCPRemapper();
     }
 
     public String s_owner;

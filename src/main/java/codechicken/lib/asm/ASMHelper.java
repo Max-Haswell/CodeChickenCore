@@ -37,7 +37,9 @@ public class ASMHelper {
             File mcDir = (File) ((Object[]) Class.forName("cpw.mods.fml.relauncher.FMLInjectionData").getMethod("data")
                     .invoke(null))[6];
             File file = new File(mcDir, "config/CodeChickenLib.cfg");
-            if (ObfMapping.obfuscated) return new DefaultingConfigFile(file);
+            // Do not read ObfMapping.obfuscated here: initializing ObfMapping can
+            // construct MCPRemapper, which reads this config before it is assigned.
+            if (ObfuscationEnvironment.isObfuscated()) return new DefaultingConfigFile(file);
             else return new ConfigFile(file).setComment("CodeChickenLib development configuration file.");
         } catch (Exception ignored) {
             return null; // no config for these systems

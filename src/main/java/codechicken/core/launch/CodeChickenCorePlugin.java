@@ -18,6 +18,7 @@ import org.apache.logging.log4j.Logger;
 import codechicken.core.asm.DelegatedTransformer;
 import codechicken.core.asm.Tags;
 import codechicken.core.asm.TweakTransformer;
+import codechicken.lib.asm.ObfuscationEnvironment;
 import codechicken.lib.config.ConfigFile;
 import codechicken.lib.config.ConfigTag;
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -49,9 +50,20 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
         currentMcVersion = (String) FMLInjectionData.data()[4];
         config = new ConfigFile(new File(minecraftDir, "config/CodeChickenCore.cfg"))
                 .setComment("CodeChickenCore configuration file.");
-        if (Boolean.getBoolean("ccc.dev.deobfuscate")) {
+
+        // FML skips its own deobfuscation transformer in a deobfuscated development
+        // environment. Keep the MCP transformer enabled there by default so SRG-named
+        // mod jars continue to work. Production remains opt-in; an explicit property
+        // value always takes precedence over the environment default.
+        boolean deobfuscate = shouldInjectDeobfPlugin(
+                ObfuscationEnvironment.isObfuscated(), System.getProperty("ccc.dev.deobfuscate"));
+        if (deobfuscate) {
             injectDeobfPlugin();
         }
+    }
+
+    static boolean shouldInjectDeobfPlugin(boolean obfuscated, String property) {
+        return property == null ? !obfuscated : Boolean.parseBoolean(property);
     }
 
     @Override
