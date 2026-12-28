@@ -21,24 +21,30 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --build-cache --stacktrace setupCIWorkspace
-      - name: Run full Gradle build diagnostic
+      - name: Apply project formatting
         shell: bash
         run: |
           set +e
-          ./gradlew build --continue --stacktrace --console=plain > /tmp/ccc-gradle-build.log 2>&1
+          ./gradlew spotlessApply --stacktrace --console=plain > /tmp/ccc-spotless-apply.log 2>&1
           rc=$?
-          echo "$rc" > /tmp/ccc-gradle-build.rc
+          git diff -- src/main/java src/test/java > /tmp/ccc-spotless.diff
+          git status --short > /tmp/ccc-spotless-status.txt
+          echo "$rc" > /tmp/ccc-spotless-apply.rc
           exit 0
       - uses: actions/github-script@v7
         with:
           script: |
             const fs = require('fs');
-            const log = fs.readFileSync('/tmp/ccc-gradle-build.log', 'utf8');
-            const rc = fs.readFileSync('/tmp/ccc-gradle-build.rc', 'utf8').trim();
-            const body = 'Gradle exit code: ' + rc + '\n```text\n' + log.slice(-50000) + '\n```';
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: 1,
-              body: body
-            });
+            const log = fs.readFileSync('/tmp/ccc-spotless-apply.log', 'utf8');
+            const diff = fs.readFileSync('/tmp/ccc-spotless.diff', 'utf8');
+            const status = fs.readFileSync('/tmp/ccc-spotless-status.txt', 'utf8');
+            const rc = fs.readFileSync('/tmp/ccc-spotless-apply.rc', 'utf8').trim();
+            const text = 'spotlessApply exit code: ' + rc + '\nSTATUS\n' + status + '\nDIFF\n' + diff + '\nLOG TAIL\n' + log.slice(-5000);
+            for (let offset = 0; offset < text.length; offset += 50000) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: 1,
+                body: '```text\n' + text.slice(offset, offset + 50000) + '\n```'
+              });
+            }
