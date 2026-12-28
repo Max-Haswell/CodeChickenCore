@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+
+# Write the standard Russian release-notes template for a vN tag.
+# Usage: format-release-notes <vN-tag> <output-file>
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+  echo "Usage: $0 <vN-tag> <output-file>" >&2
+  exit 2
+fi
+
+release_tag=$1
+output_file=$2
+repository=${GITHUB_REPOSITORY:-}
+
+if [[ ! "$release_tag" =~ ^v([0-9]+)$ ]]; then
+  echo "Expected a vN release tag, got: $release_tag" >&2
+  exit 2
+fi
+if [[ -z "$repository" ]]; then
+  echo "GITHUB_REPOSITORY is required" >&2
+  exit 2
+fi
+
+current_number=$((10#${BASH_REMATCH[1]}))
+previous_tag=''
+previous_number=-1
+
+# Select the highest existing vN tag below the release being formatted.
+while IFS= read -r candidate; do
+  [[ "$candidate" =~ ^v([0-9]+)$ ]] || continue
+  candidate_number=$((10#${BASH_REMATCH[1]}))
+  if (( candidate_number < current_number && candidate_number > previous_number )); then
+    previous_tag=$candidate
+    previous_number=$candidate_number
+  fi
+done < <(git tag -l 'v*')
+
+if [[ -n "$previous_tag" ]]; then
+  commit_range="$previous_tag..$release_tag"
+else
+  commit_range="$release_tag"
+fi
+
+{
+  printf '## Внесённые изменения\n\n'
+  printf '| # | Описание изменения | Коммит |\n'
+  printf '|---|--------------------|--------|\n'
+
+  change_number=0
+  while IFS=$'\t' read -r sha subject; do
+    [[ -n "$sha" ]] || continue
+    change_number=$((change_number + 1))
+    escaped_subject=${subject//|/\\|}
+    printf '| %d | %s | [%s](https://github.com/%s/commit/%s) |\n' \
+      "$change_number" "$escaped_subject" "${sha:0:7}" "$repository" "$sha"
+  done < <(git log --reverse --no-merges --format='%H%x09%s' "$commit_range")
+
+  if (( change_number == 0 )); then
+    printf '| — | Изменения не обнаружены | — |\n'
+  fi
+
+  printf '\n## Установка\n\n'
+  printf '1. Скачайте файл `CodeChickenCore-%s.jar` из раздела Assets этого релиза.\n' "$release_tag"
+  printf '2. Поместите его в папку `mods` вашего клиента Minecraft 1.7.10.\n'
+  printf '3. Установите Forge `10.13.4.1614`. Для development environment используйте `CodeChickenCore-%s-dev.jar`.\n' "$release_tag"
+} > "$output_file"

@@ -4,6 +4,8 @@ name: Automatic release
 # tested, then published as a new vN release containing that exact commit.
 # Do not require a manual release request. Existing vN releases are not edited;
 # each new tag receives the next unused number and numeric metadata N.0.0.
+# Release presentation is part of the rule too: title "CodeChickenCore - vN",
+# a Russian change table with commit links, and the standard installation block.
 on:
   workflow_run:
     workflows: [ 'Build and test' ]
