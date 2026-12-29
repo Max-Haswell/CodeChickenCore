@@ -3,30 +3,22 @@ package codechicken.core;
 import static org.lwjgl.opengl.GL11.GL_ALWAYS;
 import static org.lwjgl.opengl.GL11.GL_EQUAL;
 import static org.lwjgl.opengl.GL11.GL_KEEP;
-import static org.lwjgl.opengl.GL11.GL_PACK_ALIGNMENT;
 import static org.lwjgl.opengl.GL11.GL_REPLACE;
-import static org.lwjgl.opengl.GL11.GL_STENCIL_INDEX;
+import static org.lwjgl.opengl.GL11.GL_SCISSOR_BOX;
+import static org.lwjgl.opengl.GL11.GL_SCISSOR_TEST;
 import static org.lwjgl.opengl.GL11.GL_STENCIL_TEST;
-import static org.lwjgl.opengl.GL11.GL_UNPACK_ALIGNMENT;
-import static org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE;
 import static org.lwjgl.opengl.GL11.GL_ZERO;
 import static org.lwjgl.opengl.GL11.glColorMask;
 import static org.lwjgl.opengl.GL11.glDisable;
 import static org.lwjgl.opengl.GL11.glEnable;
-import static org.lwjgl.opengl.GL11.glPixelStorei;
-import static org.lwjgl.opengl.GL11.glReadPixels;
+import static org.lwjgl.opengl.GL11.glScissor;
 import static org.lwjgl.opengl.GL11.glStencilFunc;
 import static org.lwjgl.opengl.GL11.glStencilOp;
 
 import java.awt.Dimension;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.LinkedList;
 import java.util.List;
-
-import javax.imageio.ImageIO;
 
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.MinecraftForgeClient;
@@ -35,7 +27,6 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
-import codechicken.core.launch.CodeChickenCorePlugin;
 import codechicken.lib.colour.LocalizedColours;
 import codechicken.lib.gui.GuiDraw;
 import codechicken.lib.vec.Rectangle4i;
@@ -53,26 +44,7 @@ public class GuiModListScroll {
     }
 
     private static void register(ModContainer mod) {
-        if (MinecraftForgeClient.getStencilBits() == 0)
-            CodeChickenCorePlugin.logger.error("Unable to do mod description scrolling due to lack of stencil buffer");
-        else scrollMods.add(mod);
-    }
-
-    private static void screenshotStencil(int x) {
-        Dimension d = GuiDraw.displayRes();
-        ByteBuffer buf = BufferUtils.createByteBuffer(d.width * d.height);
-        BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_RGB);
-
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, d.width, d.height, GL_STENCIL_INDEX, GL_UNSIGNED_BYTE, buf);
-        for (int i = 0; i < d.width; i++) for (int j = 0; j < d.height; j++)
-            img.setRGB(i, d.height - j - 1, buf.get(j * d.width + i) == 0 ? 0 : 0xFFFFFF);
-        try {
-            ImageIO.write(img, "png", new File("stencil" + x + ".png"));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        if (!scrollMods.contains(mod)) scrollMods.add(mod);
     }
 
     private static ModContainer lastMod;
@@ -94,70 +66,153 @@ public class GuiModListScroll {
         int y2 = gui.height - 38;
         int x1 = ReflectionManager.getField(GuiModList.class, Integer.class, gui, "listWidth") + 20;
         int x2 = gui.width - 20;
-        if (x2 - x1 <= 20) return;
+        if (x2 - x1 <= 20 || y2 <= y1draw) return;
 
-        glEnable(GL_STENCIL_TEST);
-        glStencilFunc(GL_ALWAYS, 1, 1);
-        glColorMask(false, false, false, false);
-        glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-        GuiDraw.drawRect(0, 0, gui.width, gui.height, -1); // clear stencil buffer
+        boolean useStencil = MinecraftForgeClient.getStencilBits() > 0;
+        ScissorState scissorState = useStencil ? null : new ScissorState();
+        try {
+            if (useStencil) {
+                glEnable(GL_STENCIL_TEST);
+                glStencilFunc(GL_ALWAYS, 1, 1);
+                glColorMask(false, false, false, false);
+                glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+                GuiDraw.drawRect(0, 0, gui.width, gui.height, -1); // clear stencil buffer
 
-        screenshotStencil(1);
+                glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
+                GuiDraw.drawRect(x1, y1, gui.width - x1, gui.height - y1, -1); // add description area
+                glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+                GuiDraw.drawRect(gui.width / 2 - 75, y2, 200, 20, -1); // subtract done button
 
-        glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
-        GuiDraw.drawRect(x1, y1, gui.width - x1, gui.height - y1, -1); // add description area (even below button)
-        glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-        GuiDraw.drawRect(gui.width / 2 - 75, y2, 200, 20, -1); // subtract done button
+                glColorMask(true, true, true, true);
+                glStencilFunc(GL_EQUAL, 1, 1);
+                glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
 
-        screenshotStencil(2);
+                gui.drawDefaultBackground(); // fill stencil with background
 
-        glColorMask(true, true, true, true);
-        glStencilFunc(GL_EQUAL, 1, 1);
-        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+                glColorMask(false, false, false, false);
+                glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
+                GuiDraw.drawRect(0, 0, gui.width, gui.height, -1);
+                glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
+                GuiDraw.drawRect(x1, y1draw, x2 - x1, y2 - y1draw, -1);
 
-        gui.drawDefaultBackground(); // fill stencil with background
-
-        glColorMask(false, false, false, false);
-        glStencilOp(GL_ZERO, GL_ZERO, GL_ZERO);
-        GuiDraw.drawRect(0, 0, gui.width, gui.height, -1);
-        glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
-        GuiDraw.drawRect(x1, y1draw, x2 - x1, y2 - y1draw, -1);
-
-        screenshotStencil(3);
-
-        glColorMask(true, true, true, true);
-        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
-
-        String description = selectedMod.getMetadata().description;
-        int height = GuiDraw.fontRenderer.listFormattedStringToWidth(description, x2 - x1).size()
-                * GuiDraw.fontRenderer.FONT_HEIGHT;
-
-        boolean needsScroll = height > y2 - y1draw;
-        if ((ClientUtils.getRenderTime() - timeStart) > 40 && needsScroll) {
-            double dt = ClientUtils.getRenderTime() - lastFrameTime;
-            if (new Rectangle4i(x1, y1draw, x2 - x1, y2 - y1draw).contains(mouseX, mouseY)) {
-                double d = Keyboard.isKeyDown(Keyboard.KEY_UP) ? -1 : Keyboard.isKeyDown(Keyboard.KEY_DOWN) ? 1 : 0;
-                scroll += d * dt * 1.5;
+                glColorMask(true, true, true, true);
+                glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
             } else {
-                scroll += dt * 0.2;
+                clearDescriptionBackground(gui, x1, y1, y2);
+            }
+
+            String description = selectedMod.getMetadata().description;
+            int height = GuiDraw.fontRenderer.listFormattedStringToWidth(description, x2 - x1).size()
+                    * GuiDraw.fontRenderer.FONT_HEIGHT;
+
+            boolean needsScroll = height > y2 - y1draw;
+            if ((ClientUtils.getRenderTime() - timeStart) > 40 && needsScroll) {
+                double dt = ClientUtils.getRenderTime() - lastFrameTime;
+                if (new Rectangle4i(x1, y1draw, x2 - x1, y2 - y1draw).contains(mouseX, mouseY)) {
+                    double d = Keyboard.isKeyDown(Keyboard.KEY_UP) ? -1 : Keyboard.isKeyDown(Keyboard.KEY_DOWN) ? 1 : 0;
+                    scroll += d * dt * 1.5;
+                } else {
+                    scroll += dt * 0.2;
+                }
+            }
+            lastFrameTime = ClientUtils.getRenderTime();
+
+            if (!useStencil) setScissor(gui, x1, y1draw, x2 - x1, y2 - y1draw);
+
+            // draw description
+            double dy = scroll % (height + 20);
+            GL11.glPushMatrix();
+            GL11.glTranslated(0, -dy, 0);
+            GuiDraw.fontRenderer.drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
+            if (needsScroll) {
+                GL11.glTranslated(0, height + 20, 0);
+                GuiDraw.fontRenderer
+                        .drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
+            }
+            GL11.glPopMatrix();
+        } finally {
+            if (useStencil) {
+                glColorMask(true, true, true, true);
+                glDisable(GL_STENCIL_TEST);
+            } else if (scissorState != null) {
+                scissorState.restore();
             }
         }
-        lastFrameTime = ClientUtils.getRenderTime();
+    }
 
-        // draw description
+    /**
+     * Clears the description drawn by Forge without stencil bits. The Done button is left untouched.
+     */
+    private static void clearDescriptionBackground(GuiModList gui, int x1, int y1, int y2) {
+        int buttonX = gui.width / 2 - 75;
+        int buttonRight = buttonX + 200;
+        int buttonBottom = Math.min(gui.height, y2 + 20);
 
-        double dy = scroll % (height + 20);
-        GL11.glPushMatrix();
-        GL11.glTranslated(0, -dy, 0);
-        GuiDraw.fontRenderer.drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
-        if (needsScroll) {
-            GL11.glTranslated(0, height + 20, 0);
-            GuiDraw.fontRenderer
-                    .drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
+        drawBackgroundScissored(gui, x1, y1, gui.width - x1, y2 - y1);
+        drawBackgroundScissored(gui, x1, buttonBottom, gui.width - x1, gui.height - buttonBottom);
+        drawBackgroundScissored(gui, x1, y2, Math.max(0, Math.min(buttonX, gui.width) - x1), buttonBottom - y2);
+
+        int rightX = Math.max(buttonRight, x1);
+        drawBackgroundScissored(gui, rightX, y2, gui.width - rightX, buttonBottom - y2);
+    }
+
+    private static void drawBackgroundScissored(GuiModList gui, int x, int y, int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        setScissor(gui, x, y, width, height);
+        gui.drawDefaultBackground();
+    }
+
+    private static void setScissor(GuiModList gui, int x, int y, int width, int height) {
+        Dimension display = GuiDraw.displayRes();
+        int[] scissor = calculateScissor(x, y, width, height, gui.width, gui.height, display.width, display.height);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
+    }
+
+    /**
+     * Converts a top-left GUI rectangle to the bottom-left pixel rectangle used by OpenGL scissor testing.
+     */
+    static int[] calculateScissor(int x, int y, int width, int height, int guiWidth, int guiHeight,
+            int displayWidth, int displayHeight) {
+        if (guiWidth <= 0 || guiHeight <= 0 || displayWidth <= 0 || displayHeight <= 0)
+            throw new IllegalArgumentException("GUI and display dimensions must be positive");
+        if (width <= 0 || height <= 0) return new int[] { 0, 0, 0, 0 };
+
+        double scaleX = (double) displayWidth / guiWidth;
+        double scaleY = (double) displayHeight / guiHeight;
+        int left = clamp((int) Math.floor(x * scaleX), 0, displayWidth);
+        int right = clamp((int) Math.ceil((x + width) * scaleX), 0, displayWidth);
+        int top = clamp((int) Math.floor(y * scaleY), 0, displayHeight);
+        int bottom = clamp((int) Math.ceil((y + height) * scaleY), 0, displayHeight);
+        return new int[] { left, displayHeight - bottom, Math.max(0, right - left), Math.max(0, bottom - top) };
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static final class ScissorState {
+        private final boolean enabled;
+        private final int x;
+        private final int y;
+        private final int width;
+        private final int height;
+
+        ScissorState() {
+            enabled = GL11.glIsEnabled(GL_SCISSOR_TEST);
+            IntBuffer box = BufferUtils.createIntBuffer(4);
+            GL11.glGetInteger(GL_SCISSOR_BOX, box);
+            x = box.get(0);
+            y = box.get(1);
+            width = box.get(2);
+            height = box.get(3);
         }
-        GL11.glPopMatrix();
 
-        glDisable(GL_STENCIL_TEST);
+        void restore() {
+            glScissor(x, y, width, height);
+            if (enabled) glEnable(GL_SCISSOR_TEST);
+            else glDisable(GL_SCISSOR_TEST);
+        }
     }
 
     /**
