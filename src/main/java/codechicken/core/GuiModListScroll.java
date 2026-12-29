@@ -123,7 +123,8 @@ public class GuiModListScroll {
             double dy = scroll % (height + 20);
             GL11.glPushMatrix();
             GL11.glTranslated(0, -dy, 0);
-            GuiDraw.fontRenderer.drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
+            GuiDraw.fontRenderer
+                    .drawSplitString(description, x1, y1draw, x2 - x1, LocalizedColours.MOD_DESCRIPTION_TEXT);
             if (needsScroll) {
                 GL11.glTranslated(0, height + 20, 0);
                 GuiDraw.fontRenderer
@@ -172,8 +173,8 @@ public class GuiModListScroll {
     /**
      * Converts a top-left GUI rectangle to the bottom-left pixel rectangle used by OpenGL scissor testing.
      */
-    static int[] calculateScissor(int x, int y, int width, int height, int guiWidth, int guiHeight,
-            int displayWidth, int displayHeight) {
+    static int[] calculateScissor(int x, int y, int width, int height, int guiWidth, int guiHeight, int displayWidth,
+            int displayHeight) {
         if (guiWidth <= 0 || guiHeight <= 0 || displayWidth <= 0 || displayHeight <= 0)
             throw new IllegalArgumentException("GUI and display dimensions must be positive");
         if (width <= 0 || height <= 0) return new int[] { 0, 0, 0, 0 };
@@ -192,6 +193,7 @@ public class GuiModListScroll {
     }
 
     private static final class ScissorState {
+
         private final boolean enabled;
         private final int x;
         private final int y;
