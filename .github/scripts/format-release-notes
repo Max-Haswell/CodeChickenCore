@@ -63,5 +63,5 @@ fi
   printf '\n## Установка\n\n'
   printf '1. Скачайте файл `CodeChickenCore-%s.jar` из раздела Assets этого релиза.\n' "$release_tag"
   printf '2. Поместите его в папку `mods` вашего клиента Minecraft 1.7.10.\n'
-  printf '3. Установите Forge `10.13.4.1614`. Для development environment используйте `CodeChickenCore-%s-dev.jar`.\n' "$release_tag"
+  printf '3. Установите Forge `10.13.4.1614`. Для среды разработки используйте `CodeChickenCore-%s-dev.jar`.\n' "$release_tag"
 } > "$output_file"
