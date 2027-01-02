@@ -1,13 +1,115 @@
+// Forge and dependent mods compare numeric versions. Keep the Git tag and
+// artifact version unchanged, but expose a numeric version through both
+// metadata paths used by the mod.
+def configuredModVersion = project.findProperty('modVersion')?.toString() ?: '3.0.0'
+def releaseTag = [
+    System.getenv('RELEASE_VERSION'),
+    System.getenv('VERSION'),
+    project.version?.toString()
+].find { value -> value != null && (value ==~ /v\d+/) }
+def numericModVersion = (releaseTag == null
+    ? configuredModVersion
+    : "${releaseTag.substring(1)}.0.0").toString()
+def artifactVersion = project.version.toString()
+
+project.ext.set('modVersion', numericModVersion)
+minecraft.injectedTags.put('VERSION', numericModVersion)
+def injectedModVersion = minecraft.injectedTags.get().get('VERSION')?.toString()
+def toolchainModule = project.extensions.getByName('gtnhGradle').getExtensions().findByName('toolchainModule')
+def mcmodInfoVersion = null
+
+if (toolchainModule != null) {
+    toolchainModule.mcmodInfoProperties.put('modVersion', numericModVersion)
+    mcmodInfoVersion = toolchainModule.mcmodInfoProperties.get().get('modVersion')?.toString()
+}
+
 minecraft {
     if (replaceGradleTokenInFile) {
         tagReplacementFiles.add "CodeChickenCorePlugin.java"
-        if(gradleTokenVersion) {
-            injectedTags.put gradleTokenVersion, versionDetails().lastTag
+    }
+}
+
+tasks.register('verifyModVersion') {
+    group = 'verification'
+    description = 'Checks numeric mod metadata without changing the release artifact version.'
+    doLast {
+        println "CodeChickenCore metadata version: ${numericModVersion}; artifact version: ${artifactVersion}; " +
+            "Tags.VERSION: ${injectedModVersion}; mcmod.info.version: ${mcmodInfoVersion}"
+        assert numericModVersion ==~ /\d+\.\d+\.\d+/
+        assert injectedModVersion == numericModVersion : "Tags.VERSION was ${injectedModVersion}"
+        assert mcmodInfoVersion == numericModVersion : "mcmod.info.version was ${mcmodInfoVersion}"
+    }
+}
+
+def generatedTagsFile = new File(project.buildDir, 'generated/sources/injectTags/codechicken/core/asm/Tags.java')
+def processedMcmodInfoFile = new File(project.buildDir, 'resources/main/mcmod.info')
+def sourceLogoFile = new File(project.projectDir, 'src/main/resources/logo.png')
+def libsDir = new File(project.buildDir, 'libs')
+def expectedJarNames = [
+    "CodeChickenCore-${artifactVersion}.jar",
+    "CodeChickenCore-${artifactVersion}-dev.jar",
+    "CodeChickenCore-${artifactVersion}-sources.jar"
+].toList()
+def expectedMcmodVersion = "\"version\": \"${numericModVersion}\""
+def expectedTagsVersion = "public static final String VERSION = \"${numericModVersion}\";"
+def expectedRepositoryUrl = 'https://github.com/Max-Haswell/CodeChickenCore'
+def expectedAuthors = ['Max_Haswell']
+def expectedCredits = 'Original authors: ChickenBones, GTNH Team'
+def expectedLogoFile = '/logo.png'
+
+tasks.register('verifyModVersionArtifact') {
+    group = 'verification'
+    description = 'Checks generated metadata and the versions in release artifact names.'
+    dependsOn 'assemble'
+    doLast {
+        assert generatedTagsFile.isFile() : "Missing generated Tags source: ${generatedTagsFile}"
+        assert generatedTagsFile.getText('UTF-8').contains(expectedTagsVersion) :
+            "Generated Tags.VERSION does not match ${numericModVersion}"
+        assert processedMcmodInfoFile.isFile() : "Missing processed mcmod.info: ${processedMcmodInfoFile}"
+        assert processedMcmodInfoFile.getText('UTF-8').contains(expectedMcmodVersion) :
+            "Processed mcmod.info.version does not match ${numericModVersion}"
+
+        def checkMetadata = { String json, String location ->
+            def mod = new groovy.json.JsonSlurper().parseText(json).modList[0]
+            assert mod.url == expectedRepositoryUrl : "Unexpected ${location} URL"
+            assert mod.authorList == expectedAuthors : "Unexpected ${location} authors"
+            assert mod.credits == expectedCredits : "Unexpected ${location} credits"
+            assert mod.logoFile == expectedLogoFile : "Unexpected ${location} logo"
         }
+        checkMetadata(processedMcmodInfoFile.getText('UTF-8'), 'processed mcmod.info')
+        assert sourceLogoFile.isFile() : 'Missing source logo.png'
+
+        expectedJarNames.each { name ->
+            assert new File(libsDir, name).isFile() : "Missing expected artifact: ${new File(libsDir, name)}"
+        }
+        expectedJarNames.findAll { !it.endsWith('-sources.jar') }.each { name ->
+            def jar = new File(libsDir, name)
+            def zip = new java.util.zip.ZipFile(jar)
+            try {
+                def entry = zip.getEntry('mcmod.info')
+                assert entry != null : "Missing mcmod.info in ${jar.name}"
+                def stream = zip.getInputStream(entry)
+                try {
+                    def jarMetadata = stream.getText('UTF-8')
+                    assert jarMetadata.contains(expectedMcmodVersion) :
+                        "Jar mcmod.info.version does not match ${numericModVersion} in ${jar.name}"
+                    checkMetadata(jarMetadata, jar.name)
+                } finally {
+                    stream.close()
+                }
+                assert zip.getEntry('codechicken/core/asm/Tags.class') != null :
+                    "Missing Tags.class in ${jar.name}"
+                assert zip.getEntry('logo.png') != null : "Missing logo.png in ${jar.name}"
+            } finally {
+                zip.close()
+            }
+        }
+        println "Verified generated metadata and artifacts: ${expectedJarNames.join(', ')}"
     }
 }
 
 test {
+    dependsOn 'verifyModVersion', 'verifyModVersionArtifact'
     useJUnitPlatform()
     testLogging {
         events "passed", "skipped", "failed"

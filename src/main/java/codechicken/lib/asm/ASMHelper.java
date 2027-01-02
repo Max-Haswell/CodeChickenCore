@@ -37,7 +37,9 @@ public class ASMHelper {
             File mcDir = (File) ((Object[]) Class.forName("cpw.mods.fml.relauncher.FMLInjectionData").getMethod("data")
                     .invoke(null))[6];
             File file = new File(mcDir, "config/CodeChickenLib.cfg");
-            if (ObfMapping.obfuscated) return new DefaultingConfigFile(file);
+            // Do not read ObfMapping.obfuscated here: initializing ObfMapping can
+            // construct MCPRemapper, which reads this config before it is assigned.
+            if (ObfuscationEnvironment.isObfuscated()) return new DefaultingConfigFile(file);
             else return new ConfigFile(file).setComment("CodeChickenLib development configuration file.");
         } catch (Exception ignored) {
             return null; // no config for these systems
@@ -152,23 +154,35 @@ public class ASMHelper {
 
     public static void dump(Acceptor acceptor, File file, boolean filterImportant, boolean sortLocals,
             boolean textify) {
-        try {
-            if (!file.getParentFile().exists()) file.getParentFile().mkdirs();
-            if (!file.exists()) file.createNewFile();
+        if (file == null) throw new IllegalArgumentException("Dump file must not be null");
 
-            PrintWriter pout = new PrintWriter(file);
-            ClassVisitor cv = new TraceClassVisitor(null, textify ? new Textifier() : new ASMifier(), pout);
-            if (filterImportant) cv = new ImportantInsnVisitor(cv);
-            if (sortLocals) cv = new LocalVariablesSorterVisitor(cv);
-            acceptor.accept(cv);
-            pout.close();
+        try {
+            File parent = file.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory())
+                throw new IOException("Could not create dump directory: " + parent);
+            if (!file.exists() && !file.createNewFile() && !file.isFile())
+                throw new IOException("Could not create dump file: " + file);
+
+            try (PrintWriter pout = new PrintWriter(file)) {
+                ClassVisitor cv = new TraceClassVisitor(null, textify ? new Textifier() : new ASMifier(), pout);
+                if (filterImportant) cv = new ImportantInsnVisitor(cv);
+                if (sortLocals) cv = new LocalVariablesSorterVisitor(cv);
+                acceptor.accept(cv);
+                pout.flush();
+                if (pout.checkError()) throw new IOException("Could not write dump file: " + file);
+            }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
     }
 
     public static void dump(Acceptor acceptor, File file, boolean filterImportant, boolean sortLocals) {
-        dump(acceptor, file, filterImportant, sortLocals, config.getTag("textify").getBooleanValue(true));
+        dump(
+                acceptor,
+                file,
+                filterImportant,
+                sortLocals,
+                config == null || config.getTag("textify").getBooleanValue(true));
     }
 
     public static void dump(final byte[] bytes, File file, boolean filterImportant, boolean sortLocals) {

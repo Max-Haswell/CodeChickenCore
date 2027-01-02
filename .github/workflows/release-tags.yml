@@ -4,6 +4,9 @@ name: Release tagged build
 on:
   push:
     tags: [ '*' ]
+  # Automatic releases dispatch this workflow after creating a new vN tag.
+  # GITHUB_TOKEN tag pushes do not trigger another workflow run by themselves.
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -12,3 +15,30 @@ jobs:
   release-tags:
     uses: GTNewHorizons/GTNH-Actions-Workflows/.github/workflows/release-tags.yml@master
     secrets: inherit
+
+  format-release:
+    name: Format release metadata
+    needs: release-tags
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Apply the standard release template
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+$ ]]; then
+            echo "Skipping vN-specific formatting for $RELEASE_TAG"
+            exit 0
+          fi
+          git fetch --tags origin
+          .github/scripts/format-release-notes "$RELEASE_TAG" /tmp/ccc-release-notes.md
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "CodeChickenCore - $RELEASE_TAG" \
+            --notes-file /tmp/ccc-release-notes.md

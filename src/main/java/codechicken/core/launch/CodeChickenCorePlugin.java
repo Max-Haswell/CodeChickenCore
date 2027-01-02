@@ -3,11 +3,8 @@ package codechicken.core.launch;
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.io.File;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.text.CharacterIterator;
 import java.text.StringCharacterIterator;
-import java.util.List;
 import java.util.Map;
 
 import javax.swing.JEditorPane;
@@ -19,24 +16,25 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import codechicken.core.asm.DelegatedTransformer;
-import codechicken.core.asm.MCPDeobfuscationTransformer;
 import codechicken.core.asm.Tags;
 import codechicken.core.asm.TweakTransformer;
+import codechicken.lib.asm.ObfuscationEnvironment;
 import codechicken.lib.config.ConfigFile;
 import codechicken.lib.config.ConfigTag;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.versioning.DefaultArtifactVersion;
 import cpw.mods.fml.common.versioning.VersionParser;
-import cpw.mods.fml.relauncher.CoreModManager;
 import cpw.mods.fml.relauncher.FMLInjectionData;
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 
-@IFMLLoadingPlugin.MCVersion("1.7.10")
+@IFMLLoadingPlugin.MCVersion(CodeChickenCorePlugin.MINECRAFT_VERSION)
 @IFMLLoadingPlugin.TransformerExclusions({ "codechicken.core.asm", "codechicken.obfuscator", "codechicken.lib.asm",
-        "codechicken.lib.config" })
+        "codechicken.lib.config", "codechicken.core.launch.FMLPluginInjector", "codechicken.core.launch.SizeParser" })
 public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
 
-    public static final String mcVersion = "[1.7.10]";
+    /** Minecraft version targeted by this binary; changing it requires a Forge/MCP migration. */
+    public static final String MINECRAFT_VERSION = "1.7.10";
+    public static final String mcVersion = "[" + MINECRAFT_VERSION + "]";
 
     @Deprecated
     public static final String version = Tags.VERSION;
@@ -52,9 +50,21 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
         currentMcVersion = (String) FMLInjectionData.data()[4];
         config = new ConfigFile(new File(minecraftDir, "config/CodeChickenCore.cfg"))
                 .setComment("CodeChickenCore configuration file.");
-        if (Boolean.getBoolean("ccc.dev.deobfuscate")) {
+
+        // FML skips its own deobfuscation transformer in a deobfuscated development
+        // environment. Keep the MCP transformer enabled there by default so SRG-named
+        // mod jars continue to work. Production remains opt-in; an explicit property
+        // value always takes precedence over the environment default.
+        boolean deobfuscate = shouldInjectDeobfPlugin(
+                ObfuscationEnvironment.isObfuscated(),
+                System.getProperty("ccc.dev.deobfuscate"));
+        if (deobfuscate) {
             injectDeobfPlugin();
         }
+    }
+
+    static boolean shouldInjectDeobfPlugin(boolean obfuscated, String property) {
+        return property == null ? !obfuscated : Boolean.parseBoolean(property);
     }
 
     @Override
@@ -96,24 +106,7 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
     }
 
     private void injectDeobfPlugin() {
-        try {
-            Class<?> wrapperClass = Class.forName("cpw.mods.fml.relauncher.CoreModManager$FMLPluginWrapper");
-            Constructor<?> wrapperConstructor = wrapperClass
-                    .getConstructor(String.class, IFMLLoadingPlugin.class, File.class, Integer.TYPE, String[].class);
-            Field f_loadPlugins = CoreModManager.class.getDeclaredField("loadPlugins");
-            wrapperConstructor.setAccessible(true);
-            f_loadPlugins.setAccessible(true);
-            ((List) f_loadPlugins.get(null)).add(
-                    2,
-                    wrapperConstructor.newInstance(
-                            "CCCDeobfPlugin",
-                            new MCPDeobfuscationTransformer.LoadPlugin(),
-                            null,
-                            0,
-                            new String[0]));
-        } catch (Exception e) {
-            logger.error("Failed to inject FMLPluginWrapper for MCPDeobfuscation Transformer", e);
-        }
+        FMLPluginInjector.injectDeobfPlugin(logger);
     }
 
     public static void versionCheck(String reqVersion, String mod) {
@@ -122,43 +115,39 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
             String err = "This version of " + mod + " does not support minecraft version " + mcVersion;
             logger.error(err);
 
-            JEditorPane ep = new JEditorPane(
-                    "text/html",
-                    "<html>" + err
-                            + "<br>Remove it from your coremods folder and check <a href=\"http://www.minecraftforum.net/topic/909223-\">here</a> for updates"
-                            + "</html>");
+            if (!GraphicsEnvironment.isHeadless()) {
+                JEditorPane ep = new JEditorPane(
+                        "text/html",
+                        "<html>" + err
+                                + "<br>Remove it from your coremods folder and check <a href=\"https://github.com/GTNewHorizons/CodeChickenCore\">here</a> for updates"
+                                + "</html>");
 
-            ep.setEditable(false);
-            ep.setOpaque(false);
-            ep.addHyperlinkListener(new HyperlinkListener() {
+                ep.setEditable(false);
+                ep.setOpaque(false);
+                ep.addHyperlinkListener(new HyperlinkListener() {
 
-                @Override
-                public void hyperlinkUpdate(HyperlinkEvent event) {
-                    try {
-                        if (event.getEventType().equals(HyperlinkEvent.EventType.ACTIVATED))
-                            Desktop.getDesktop().browse(event.getURL().toURI());
-                    } catch (Exception ignored) {}
-                }
-            });
+                    @Override
+                    public void hyperlinkUpdate(HyperlinkEvent event) {
+                        try {
+                            if (event.getEventType().equals(HyperlinkEvent.EventType.ACTIVATED))
+                                Desktop.getDesktop().browse(event.getURL().toURI());
+                        } catch (Exception ignored) {}
+                    }
+                });
 
-            JOptionPane.showMessageDialog(null, ep, "Fatal error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(null, ep, "Fatal error", JOptionPane.ERROR_MESSAGE);
+            }
             System.exit(1);
         }
     }
 
+    /**
+     * Parses a byte size such as {@code 512B}, {@code 2K}, or {@code 3GB}.
+     *
+     * @throws IllegalArgumentException if the input is null, empty, negative, malformed, or out of range
+     */
     public static long parseSize(String text) {
-        double d = Double.parseDouble(text.replaceAll("[GMK]B?$", ""));
-        long l = Math.round(d * 1024 * 1024 * 1024L);
-        switch (text.replaceAll("\\d?", "").toUpperCase().charAt(0)) {
-            default:
-                l /= 1024;
-            case 'K':
-                l /= 1024;
-            case 'M':
-                l /= 1024;
-            case 'G':
-                return l;
-        }
+        return SizeParser.parse(text);
     }
 
     public static String humanReadableByteCountBin(long bytes) {
@@ -177,9 +166,16 @@ public class CodeChickenCorePlugin implements IFMLLoadingPlugin {
     }
 
     public static void systemCheck(ConfigTag checkRAM) {
-        long minBytes = parseSize(
-                checkRAM.getTag("minRAM").setComment("Amount of RAM minimum this modpack needs to load")
-                        .getValue("3GB"));
+        final long minBytes;
+        try {
+            minBytes = parseSize(
+                    checkRAM.getTag("minRAM").setComment("Amount of RAM minimum this modpack needs to load")
+                            .getValue("3GB"));
+        } catch (IllegalArgumentException e) {
+            logger.error("Invalid minimum RAM setting: " + e.getMessage());
+            FMLCommonHandler.instance().exitJava(-98, true);
+            return;
+        }
         if (Runtime.getRuntime().maxMemory() < minBytes) {
             String err = "You should have at least " + humanReadableByteCountBin(minBytes)
                     + " of RAM but you have only allocated "

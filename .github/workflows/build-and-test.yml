@@ -5,7 +5,16 @@ on:
   pull_request:
     branches: [ master, main, release/** ]
   push:
-    branches: [ master, main, release/** ]
+    # The arena branch is the repository's default branch. Keep its pushes under
+    # the same build/test gate used for the other integration branches.
+    branches: [ master, main, release/**, arena/7edc863b-codechickencore ]
+  workflow_dispatch: {}
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+  statuses: write
 
 jobs:
   build-and-test:
