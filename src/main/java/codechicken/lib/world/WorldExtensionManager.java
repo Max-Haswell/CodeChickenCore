@@ -145,7 +145,20 @@ public class WorldExtensionManager {
 
         worldMap.put(world, extensions);
 
-        for (WorldExtension extension : extensions) extension.load();
+        for (WorldExtension extension : extensions) loadWorldExtension(world, extension);
+    }
+
+    private static void loadWorldExtension(World world, WorldExtension extension) {
+        try {
+            extension.load();
+        } catch (RuntimeException e) {
+            if (!world.isRemote) throw e;
+
+            // A broken optional extension must not abort creation of the client world. Forge MultiPart, for
+            // example, assumes a client world has a SaveHandler and crashes while the join packet is processed.
+            FMLCommonHandler.instance().getFMLLogger()
+                .error("World extension " + extension.getClass().getName() + " failed to load on the client world", e);
+        }
     }
 
     private static void createChunkExtension(World world, Chunk chunk) {
